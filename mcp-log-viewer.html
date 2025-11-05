@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Server Log Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .header {
+            background: #2d2d2d;
+            padding: 15px 20px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #404040;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            color: #4ec9b0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            font-size: 12px;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4ec9b0;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: #0e639c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #1177bb;
+        }
+
+        button.danger {
+            background: #d16969;
+        }
+
+        button.danger:hover {
+            background: #e07a7a;
+        }
+
+        .log-container {
+            flex: 1;
+            background: #1e1e1e;
+            border: 1px solid #404040;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .log-header {
+            background: #252526;
+            padding: 10px 15px;
+            border-bottom: 1px solid #404040;
+            font-size: 12px;
+            color: #858585;
+        }
+
+        .log-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .log-entry {
+            margin-bottom: 20px;
+            padding: 12px;
+            background: #252526;
+            border-radius: 4px;
+            border-left: 3px solid #404040;
+        }
+
+        .log-entry.request {
+            border-left-color: #4ec9b0;
+        }
+
+        .log-entry.response {
+            border-left-color: #569cd6;
+        }
+
+        .log-entry.error {
+            border-left-color: #f48771;
+            background: #2d2020;
+        }
+
+        .log-timestamp {
+            color: #858585;
+            font-size: 11px;
+            margin-bottom: 8px;
+        }
+
+        .log-type {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        .log-type.request {
+            background: #4ec9b033;
+            color: #4ec9b0;
+        }
+
+        .log-type.response {
+            background: #569cd633;
+            color: #569cd6;
+        }
+
+        .log-type.error {
+            background: #f4877133;
+            color: #f48771;
+        }
+
+        .log-details {
+            margin-top: 8px;
+            padding: 10px;
+            background: #1e1e1e;
+            border-radius: 3px;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+
+        .log-tool {
+            color: #dcdcaa;
+            font-weight: bold;
+        }
+
+                .log-client {
+            color: #dcdcaa;
+        }
+
+        .log-duration {
+            color: #ce9178;
+        }
+
+        .log-file {
+            color: #9cdcfe;
+            font-size: 10px;
+        }
+
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #858585;
+            gap: 10px;
+        }
+
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            opacity: 0.5;
+        }
+
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4e4e4e;
+        }
+
+        .file-input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-name {
+            color: #858585;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span>📊</span>
+                MCP Server Log Viewer
+            </h1>
+            <div class="status">
+                <div class="file-input-wrapper">
+                    <button onclick="document.getElementById('fileInput').click()">Load Log Files</button>
+                    <input type="file" id="fileInput" accept=".log" multiple onchange="loadLogFiles(event)">
+                    <span class="file-name" id="fileName">No files loaded</span>
+                </div>
+                <div class="controls">
+                    <button onclick="toggleAutoRefresh()">
+                        <span id="autoRefreshText">Enable Auto-Refresh</span>
+                    </button>
+                    <button class="danger" onclick="clearLogs()">Clear</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="log-container">
+            <div class="log-header">
+                Real-time MCP Protocol Events | <span id="logCount">0 entries</span>
+            </div>
+            <div class="log-content" id="logContent">
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <p>Load MCP protocol log files to start viewing events</p>
+                    <p style="font-size: 11px;">Expected files: utils/logs/mcp_protocol_*.log (select multiple files)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let logs = [];
+        let autoRefresh = false;
+        let refreshInterval;
+        let currentFiles = [];
+        let fileSizes = new Map();
+
+        function parseLogEntry(text) {
+            const lines = text.split('\n');
+            const timestampMatch = lines[0].match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3})/);
+            const timestamp = timestampMatch ? timestampMatch[1] : 'Unknown';
+
+            let type = 'info';
+            let tool = '';
+            let client = '';
+            let duration = '';
+            let content = '';
+
+            if (text.includes('📥 INCOMING REQUEST')) {
+                type = 'request';
+                const toolMatch = text.match(/Tool: (\w+)/);
+                const clientMatch = text.match(/from \[(\w+)\]/);
+                tool = toolMatch ? toolMatch[1] : '';
+                client = clientMatch ? clientMatch[1] : '';
+            } else if (text.includes('📤 OUTGOING RESPONSE')) {
+                type = 'response';
+                const toolMatch = text.match(/Tool: (\w+)/);
+                const clientMatch = text.match(/to \[(\w+)\]/);
+                const durationMatch = text.match(/Duration: ([\d.]+ms)/);
+                tool = toolMatch ? toolMatch[1] : '';
+                client = clientMatch ? clientMatch[1] : '';
+                duration = durationMatch ? durationMatch[1] : '';
+            } else if (text.includes('❌ ERROR')) {
+                type = 'error';
+                const toolMatch = text.match(/Tool: (\w+)/);
+                tool = toolMatch ? toolMatch[1] : '';
+            }
+
+            // Extract content (everything after the header lines)
+            const contentStart = text.indexOf('Arguments:') || text.indexOf('Response:') || text.indexOf('Error Message:');
+            if (contentStart > 0) {
+                content = text.substring(contentStart);
+            }
+
+            return { timestamp, type, tool, client, duration, content, raw: text };
+        }
+
+        function renderLogs() {
+            const container = document.getElementById('logContent');
+
+            if (logs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <p>No log entries yet</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = logs.map((log, index) => `
+                <div class="log-entry ${log.type}">
+                    <div class="log-timestamp">
+                        <span class="log-type ${log.type}">${log.type.toUpperCase()}</span>
+                        ${log.timestamp}
+                        ${log.fileName ? `| File: <span class="log-file">${log.fileName}</span>` : ''}
+                        ${log.tool ? `| Tool: <span class="log-tool">${log.tool}</span>` : ''}
+                        ${log.client ? `| Client: <span class="log-client">${log.client}</span>` : ''}
+                        ${log.duration ? `| Duration: <span class="log-duration">${log.duration}</span>` : ''}
+                    </div>
+                    ${log.content ? `
+                        <div class="log-details">
+                            <pre>${log.content}</pre>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            document.getElementById('logCount').textContent = `${logs.length} entries`;
+
+            // Auto-scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function loadLogFiles(event) {
+            const files = Array.from(event.target.files);
+            if (files.length === 0) return;
+
+            // Filter for mcp_protocol_*.log files
+            const protocolFiles = files.filter(file =>
+                file.name.startsWith('mcp_protocol_') && file.name.endsWith('.log')
+            );
+
+            if (protocolFiles.length === 0) {
+                alert('No mcp_protocol_*.log files found. Please select files matching the pattern mcp_protocol_*.log');
+                return;
+            }
+
+            currentFiles = protocolFiles;
+            fileSizes.clear();
+            logs = [];
+
+            // Update file name display
+            if (protocolFiles.length === 1) {
+                document.getElementById('fileName').textContent = protocolFiles[0].name;
+            } else {
+                document.getElementById('fileName').textContent = `${protocolFiles.length} protocol log files`;
+            }
+
+            // Load all files
+            Promise.all(protocolFiles.map(loadSingleFile)).then(() => {
+                // Sort logs by timestamp after loading all files
+                sortLogsByTimestamp();
+                renderLogs();
+            });
+        }
+
+        function loadSingleFile(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const content = e.target.result;
+                    parseLogContent(content, file.name);
+                    fileSizes.set(file.name, content.length);
+                    resolve();
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        function parseLogContent(content, fileName = 'unknown') {
+            // Split by the separator line
+            const entries = content.split(/={50,}/);
+            const newLogs = entries
+                .filter(entry => entry.trim().length > 0)
+                .map(entry => {
+                    const log = parseLogEntry(entry.trim());
+                    log.fileName = fileName;
+                    return log;
+                });
+
+            // Add new logs to the global logs array
+            logs.push(...newLogs);
+        }
+
+        function sortLogsByTimestamp() {
+            logs.sort((a, b) => {
+                // Parse timestamps for comparison
+                const timeA = new Date(a.timestamp.replace(',', '.'));
+                const timeB = new Date(b.timestamp.replace(',', '.'));
+                return timeA - timeB;
+            });
+        }
+
+        function refreshLogFiles() {
+            if (currentFiles.length === 0) return;
+
+            logs = []; // Clear current logs
+
+            Promise.all(currentFiles.map(file => {
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const content = e.target.result;
+                        const oldSize = fileSizes.get(file.name) || 0;
+
+                        // Only process if file has grown or is new
+                        if (content.length >= oldSize) {
+                            parseLogContent(content, file.name);
+                            fileSizes.set(file.name, content.length);
+                        }
+                        resolve();
+                    };
+                    reader.readAsText(file);
+                });
+            })).then(() => {
+                sortLogsByTimestamp();
+                renderLogs();
+            });
+        }
+
+        function toggleAutoRefresh() {
+            autoRefresh = !autoRefresh;
+            const btn = document.getElementById('autoRefreshText');
+
+            if (autoRefresh) {
+                btn.textContent = 'Disable Auto-Refresh';
+                refreshInterval = setInterval(refreshLogFiles, 2000);
+            } else {
+                btn.textContent = 'Enable Auto-Refresh';
+                clearInterval(refreshInterval);
+            }
+        }
+
+        function clearLogs() {
+            logs = [];
+            renderLogs();
+        }
+
+        // Sample data for demonstration
+        // Initialize
+        renderLogs();
+    </script>
+</body>
+</html>

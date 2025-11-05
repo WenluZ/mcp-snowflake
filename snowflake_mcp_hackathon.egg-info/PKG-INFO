@@ -1,0 +1,241 @@
+Metadata-Version: 2.4
+Name: snowflake-mcp-hackathon
+Version: 0.1.0
+Summary: Add your description here
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: httpx>=0.28.1
+Requires-Dist: mcp[cli]>=1.17.0
+Requires-Dist: snowflake-connector-python>=3.0.0
+Requires-Dist: python-dotenv>=1.0.0
+
+# Snowflake Cortex Agent MCP Server
+
+A Model Context Protocol (MCP) server that enables seamless integration with Snowflake Cortex Agents and Analysts. This server allows you to query your Snowflake data using natural language through VS Code, Claude Desktop, or any MCP-compatible client.
+
+This repo is specifically designed for VS Code/Copilot version.
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Python 3.11 or higher
+- UV package manager (`pip install uv`)
+- VS Code with MCP extension ([Setup Link](https://xero.atlassian.net/wiki/spaces/EngX/pages/270817986206/Setup+GitHub+Copilot+on+VS+Code))
+- Access to a Snowflake account with Cortex features enabled
+- Cortex Agent created in your Snowflake account
+
+### Set up
+1. First install the MCP CLI (uv) and bootstrap your project:
+    ```bash
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ```
+2. Configure and create your Cortex Agents project:
+   ```bash
+    git clone https://github.com/xero-internal/snowflake-mcp-hackathon.git
+    cd snowflake-mcp-hackathon
+
+    # Create and activate venv
+    uv venv
+    source .venv/bin/activate   # macOS/Linux
+
+    # Install MCP SDK and HTTP client
+    uv add "mcp[cli]" httpx
+    ```
+
+
+### Installation
+
+1. **Clone and setup the project:**
+   ```bash
+   uv sync
+   ```
+
+2. **Configure environment variables:**
+   ```bash
+   cp .env.template .env
+   # Edit .env with your Snowflake configuration
+   ```
+
+3. **Configure VS Code MCP settings:**
+   1. First follow this page to set up your MCP Client on VS Code:
+   https://xero.atlassian.net/wiki/spaces/EngX/pages/270817986206/Setup+GitHub+Copilot+on+VS+Code
+
+
+   2. Add to your VS Code `mcp.json` (Command Palette → "MCP: Edit Configuration"):
+   ```json
+   {
+     "servers": {
+       "cortex-agent": {
+        "command": "/opt/homebrew/bin/uv",
+        "args": [
+          "--directory",
+          "<absolute-path-to-snowflake-mcp-hackathon-foloder>",
+          "run",
+          "python",
+          "server.py"
+        ]
+      }
+      }
+    }
+   ```
+
+4. **Test the server:**
+   ```bash
+   uv run python server.py
+   ```
+
+## 📋 Configuration
+
+### Required Environment Variables
+
+Create a `.env` file with the following configuration:
+
+```bash
+SNOWFLAKE_ACCOUNT_URL=https://<account-id>.snowflakecomputing.com # fill in, change `_` to `-` if needed
+SNOWFLAKE_PAT=ey... # fill in
+SEMANTIC_MODEL_FILE=@<database>.<schema>.<stage>/<path_to_semantic_model.yaml> # fill in
+CORTEX_SEARCH_SERVICE=<database>.<schema>.<service_name> # fill in
+
+
+# Option 1: External Browser Authentication (Recommended)
+SNOWFLAKE_ACCOUNT= <account-id> # fill in, change `_` to `-` if needed
+SNOWFLAKE_USER= your_username # fill in
+SNOWFLAKE_WAREHOUSE=COMPUTE_WH # fill in
+SNOWFLAKE_DATABASE=SNOWFLAKE_INTELLIGENCE # database to store your agent, by default SNOWFLAKE_INTELLIGENCE
+SNOWFLAKE_SCHEMA=AGENTS # schema to store your agent, by default AGENTS
+
+# Option 2: PAT Authentication (Alternative)
+# SNOWFLAKE_PAT=your_personal_access_token
+# SNOWFLAKE_ACCOUNT_URL=https://your_account.snowflakecomputing.com
+
+# Cortex Configuration (Required for both options)
+SEMANTIC_MODEL_FILE=@your_database.your_schema.your_stage/your_semantic_model.yaml
+CORTEX_SEARCH_SERVICE= your_database.your_schema.your_service_name
+CORTEX_AGENT_NAME = your_agent_name # fill in
+
+```
+
+### Authentication Methods
+
+#### External Browser (Recommended)
+- Automatically opens browser for SSO authentication
+- Tokens are cached securely using keyring
+- Most secure for interactive use
+
+#### Personal Access Token (PAT)
+- Set `SNOWFLAKE_PAT` environment variable
+- Good for CI/CD or headless environments
+- Requires manual token management
+
+## 🛠️ Usage
+
+### VS Code Integration
+
+Once configured, you can ask questions directly in VS Code chat:
+
+- "How many organizations do we have?"
+- "What's the revenue trend for the last 6 months?"
+- "Show me the top customers by sales volume"
+
+### Available Tools
+
+#### `run_cortex_agent`
+- **Purpose**: Query your Cortex Agent with natural language
+- **Parameters**:
+  - `query` (required): Your natural language question
+  - `thread_id` (optional): For conversation continuity
+  - `parent_message_id` (optional): For threaded conversations
+
+#### `cortex_analyst_query`
+- **Purpose**: Direct text-to-SQL using Cortex Analyst
+- **Parameters**:
+  - `query` (required): Natural language question for SQL generation
+- **Requires**: `SEMANTIC_MODEL_FILE` configuration
+
+### Example Queries
+
+```python
+# Organization count
+"How many organizations do we have?"
+
+```
+
+## 🏗️ Architecture
+
+```
+VS Code Desktop
+       ↓ (MCP Protocol)
+   MCP Server Process
+       ↓ (HTTPS)
+   Snowflake Cortex API
+       ↓ (SQL)
+   Your Data Warehouse
+```
+
+### Key Components
+
+- **SnowflakeConfig**: Manages configuration and validation
+- **SnowflakeConnection**: Handles authentication and token management
+- **Streaming Response Handler**: Processes real-time agent responses
+- **Error Handling**: Comprehensive error catching and reporting
+
+
+## 🚨 Troubleshooting
+
+### Common Issues
+
+#### "spawn ux ENOENT" Error
+- **Cause**: Typo in mcp.json command
+- **Fix**: Change `"command": "ux"` to `"command": "uv"`
+
+#### Authentication Failures
+- **Check**: Environment variables are set correctly
+- **Check**: Snowflake account identifier format (use hyphens, not underscores)
+- **Check**: User has access to specified warehouse/database/schema
+
+#### Agent Not Found
+- **Check**: `CORTEX_AGENT_NAME` matches exactly (case-sensitive)
+- **Check**: Agent exists in the specified database and schema
+- **Check**: User has USAGE privileges on the agent
+
+#### Token Expiration
+- **Solution**: Restart the MCP server to refresh authentication
+- **Auto-refresh**: Server automatically refreshes tokens when possible
+
+### Debug Mode
+
+Enable detailed logging:
+```bash
+export LOG_LEVEL=DEBUG
+uv run python server.py
+```
+
+## 📚 Resources
+
+- [Snowflake Cortex Documentation](https://docs.snowflake.com/en/user-guide/snowflake-cortex)
+- [Model Context Protocol Specification](https://modelcontextprotocol.io/)
+- [VS Code MCP Extension](https://marketplace.visualstudio.com/items?itemName=anthropic.mcp-dev)
+
+## 🤝 Contributing
+
+1. Create a feature branch (`git checkout -b feature/amazing-feature`)
+2. Make your changes
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+
+## 🔒 Security
+
+- Never commit `.env` files or tokens to version control
+- Tokens are cached securely using the system keyring
+- External browser authentication is recommended for security
+- Regularly rotate PAT tokens if used
+
+## 📈 Performance Tips
+
+- Keep connections alive with `client_session_keep_alive=True`
+- Use appropriate timeouts for long-running queries
+- Monitor token expiration and refresh proactively
+- Consider connection pooling for high-volume usage

@@ -1,0 +1,10 @@
+README.md
+pyproject.toml
+server.py
+tools.py
+snowflake_mcp_hackathon.egg-info/PKG-INFO
+snowflake_mcp_hackathon.egg-info/SOURCES.txt
+snowflake_mcp_hackathon.egg-info/dependency_links.txt
+snowflake_mcp_hackathon.egg-info/entry_points.txt
+snowflake_mcp_hackathon.egg-info/requires.txt
+snowflake_mcp_hackathon.egg-info/top_level.txt
